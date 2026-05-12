@@ -1,0 +1,494 @@
+% =============================================================
+%  La Masia en cada minuto: analisis cuantitativo de la cantera
+%  del FC Barcelona (2014/15 -- 2022/23)
+% =============================================================
+\documentclass[11pt,a4paper]{article}
+
+% ── Paquetes ─────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage[left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{parskip}
+
+% ── Colores del Barca ───────────────────────────────────────
+\definecolor{barcablue}{HTML}{004D98}
+\definecolor{barcared}{HTML}{A50044}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=barcablue,
+    citecolor=barcablue,
+    urlcolor=barcared
+}
+
+% ── Header/Footer ───────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{barcablue}{La Masia en cada minuto}}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\titleformat{\section}{\Large\bfseries\color{barcablue}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\large\bfseries\color{barcared}}{\thesubsection.}{0.5em}{}
+
+% =============================================================
+\title{
+    \textcolor{barcablue}{\textbf{La Masia en cada minuto}} \\[0.3cm]
+    \large An\'{a}lisis cuantitativo de la presencia de canteranos \\
+    del FC Barcelona (2014/15 -- 2022/23)
+}
+
+\author{
+    Luis Ferrer \\
+    \small UTAD \\
+    \small Visualizaci\'{o}n de Datos
+}
+\date{Mayo 2025}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+% =============================================================
+\begin{abstract}
+Se plantea verificar cuantitativamente la afirmaci\'{o}n de que el FC Barcelona
+ha contado con al menos un jugador formado en La Masia sobre el terreno de
+juego durante cada minuto de cada partido oficial disputado.
+A partir de datos de Transfermarkt (partidos, apariciones y eventos de
+sustituci\'{o}n), se reconstruye minuto a minuto la composici\'{o}n del equipo
+en 488 partidos oficiales entre las temporadas 2014/15 y 2022/23.
+Los resultados confirman que, en el 100\,\% de los encuentros analizados,
+siempre hubo al menos un canterano en el campo en cada minuto.
+Adicionalmente se estudia la correlaci\'{o}n entre el n\'{u}mero de canteranos
+y los resultados deportivos, la evoluci\'{o}n temporal de la presencia de
+La Masia, y la distribuci\'{o}n de minutos entre canteranos y fichajes.
+\end{abstract}
+
+\noindent\textbf{Palabras clave:} FC Barcelona, La Masia, cantera, an\'{a}lisis deportivo, Transfermarkt, DuckDB
+
+
+% =============================================================
+\section{Introducci\'{o}n}
+
+La Masia, la academia de formaci\'{o}n del FC Barcelona, es considerada una de
+las canteras m\'{a}s productivas de la historia del f\'{u}tbol.  Generaciones
+sucesivas de futbolistas (desde Xavi y Andr\'{e}s Iniesta hasta Gavi y
+Alejandro Balde) han nutrido las alineaciones del primer equipo de forma
+continua durante d\'{e}cadas.
+
+Existe una afirmaci\'{o}n recurrente seg\'{u}n la cual el FC Barcelona ha tenido
+siempre al menos un canterano sobre el terreno de juego en cada minuto de
+cada partido oficial desde al menos 2002.  El presente trabajo se propone
+\textbf{verificar cuantitativamente} esta afirmaci\'{o}n mediante datos
+p\'{u}blicos, reconstruyendo la composici\'{o}n del equipo minuto a minuto.
+
+M\'{a}s all\'{a} de la verificaci\'{o}n binaria, se plantean preguntas
+adicionales:
+\begin{enumerate}[nosep]
+    \item ?`Existe correlaci\'{o}n entre el n\'{u}mero de canteranos en el campo
+          y los resultados deportivos?
+    \item ?`C\'{o}mo ha evolucionado la presencia de La Masia temporada a
+          temporada?
+    \item ?`Qu\'{e} porcentaje de los minutos totales corresponde a canteranos
+          frente a fichajes?
+    \item ?`Var\'{i}a la presencia canterana seg\'{u}n la competici\'{o}n?
+\end{enumerate}
+
+
+% =============================================================
+\section{Datos y metodolog\'{i}a}
+
+\subsection{Fuentes de datos}
+
+\begin{itemize}[nosep]
+    \item \textbf{Dataset principal:} 8 ficheros CSV de Transfermarkt
+          disponibles en Kaggle, que cubren partidos, apariciones de
+          jugadores, eventos, clubes, competiciones y valoraciones de
+          mercado.
+    \item \textbf{Lista de canteranos:} 1.027 jugadores extra\'{i}dos
+          mediante \textit{web scraping} de la p\'{a}gina
+          \texttt{jugendarbeit} de Transfermarkt para el FC Barcelona,
+          sin restricci\'{o}n de competici\'{o}n.  Tras eliminar jugadores
+          nacidos en 1965 o antes, se obtiene un censo de
+          \textbf{855 canteranos}.
+\end{itemize}
+
+\subsection{Alcance temporal}
+
+La tabla~\ref{tab:scope} resume la cobertura del dataset.
+La tabla \texttt{games} contiene 607 partidos (2012/13--2022/23),
+pero la tabla \texttt{appearances} (necesaria para el an\'{a}lisis
+minuto a minuto) solo cubre a partir de la temporada 2014/15.
+Por tanto, el an\'{a}lisis efectivo comprende \textbf{488 partidos}
+en 9 temporadas.
+
+\begin{table}[H]
+\centering
+\caption{Alcance del dataset}
+\label{tab:scope}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Campo & Valor \\
+\midrule
+Fuente & Transfermarkt / Kaggle \\
+Partidos (total) & 607 (2012/13--2022/23) \\
+\textbf{Partidos analizados} & \textbf{488} (2014/15--2022/23) \\
+Primer partido con datos & 2014-08-24 \\
+\'{U}ltimo partido & 2023-04-16 \\
+Club & FC Barcelona (ID~131) \\
+Competiciones & 7 (Liga, UCL, Copa, etc.) \\
+Jugadores \'{u}nicos & 116 \\
+Apariciones totales & 6.834 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Procesamiento (ETL)}
+
+Los datos se procesan con el siguiente \textit{pipeline}:
+\begin{enumerate}[nosep]
+    \item \textbf{ETL} (\texttt{etl\_barca.py}): carga los 8~CSV en una
+          base de datos DuckDB, filtrando por club\_id = 131 y fecha
+          posterior a 2000.
+    \item \textbf{Scraping} (\texttt{scrape\_masia.py}): obtiene la lista
+          de canteranos de Transfermarkt (42~p\'{a}ginas).
+    \item \textbf{EDA} (\texttt{eda.py}): limpieza de la tabla de
+          canteranos y exploraci\'{o}n inicial.
+    \item \textbf{An\'{a}lisis} (\texttt{analysis.py}): reconstrucci\'{o}n
+          minuto a minuto y generaci\'{o}n de visualizaciones.
+\end{enumerate}
+
+\subsection{Reconstrucci\'{o}n minuto a minuto}
+\label{sec:reconstruccion}
+
+Para cada partido se determina el conjunto de jugadores en campo en cada
+minuto~$m \in [1, m_{\max}]$:
+
+\begin{enumerate}[nosep]
+    \item Se identifican los \textbf{titulares}: jugadores con
+          aparici\'{o}n registrada que \textit{no} figuran como
+          \texttt{player\_in} en ninguna sustituci\'{o}n del mismo partido.
+    \item Para cada minuto~$m$, se procesan las sustituciones con
+          $\text{minute} = m$: se retira al jugador saliente y se a\~{n}ade
+          al entrante.
+    \item Se comprueba si alguno de los jugadores en campo pertenece al
+          censo de canteranos.
+\end{enumerate}
+
+Se define como \textit{partido con cobertura completa de La Masia} aquel
+en el que $\forall\, m \in [1, m_{\max}]$, existe al menos un canterano
+en el conjunto de jugadores en campo.
+
+
+% =============================================================
+\section{Resultados}
+
+\subsection{El experimento: ?`un canterano en cada minuto?}
+
+\begin{center}
+\fbox{\parbox{0.85\linewidth}{\centering\large
+    \textbf{488 de 488 partidos (100\,\%)} tuvieron al menos un\\
+    canterano en el campo durante cada minuto.
+}}
+\end{center}
+
+La media de canteranos simult\'{a}neamente en campo fue de
+$\bar{x} = 4{,}67$ ($\sigma = 1{,}12$), con un rango de $[1{,}12 ,\; 8{,}50]$.
+
+
+\subsection{Evoluci\'{o}n temporal}
+
+La tabla~\ref{tab:temporal} muestra la evoluci\'{o}n por temporada.
+La temporada 2014/15 presenta el pico m\'{a}ximo con 7{,}58 canteranos
+de media en acta y 5{,}69 simult\'{a}neamente en campo; coincide con
+la \'{u}ltima temporada de Xavi y la madurez de la generaci\'{o}n
+Busquets, Piqu\'{e}, Alba, Messi, Iniesta y Pedro.
+
+El punto m\'{a}s bajo se registra en 2019/20 (4{,}55 en acta, 4{,}06 en
+campo), a\~{n}o en el que el club recurri\'{o} intensamente a fichajes
+(Griezmann, de Jong, F.~de~Jong).  Se observa una recuperaci\'{o}n en
+2021/22 (6{,}62 en acta) con la irrupci\'{o}n de Gavi, Nico Gonz\'{a}lez
+y Alejandro Balde.
+
+\begin{table}[H]
+\centering
+\caption{Presencia de La Masia por temporada}
+\label{tab:temporal}
+\begin{tabular}{@{}lrccc@{}}
+\toprule
+Temporada & $N$ & Acta & Campo & 100\,\% \\
+\midrule
+2014/2015 & 60 & 7,58 & 5,69 & 100,0\,\% \\
+2015/2016 & 62 & 6,42 & 5,12 & 100,0\,\% \\
+2016/2017 & 59 & 5,86 & 4,75 & 100,0\,\% \\
+2017/2018 & 59 & 6,19 & 4,98 & 100,0\,\% \\
+2018/2019 & 46 & 5,20 & 4,32 & 100,0\,\% \\
+2019/2020 & 51 & 4,55 & 4,06 & 100,0\,\% \\
+2020/2021 & 54 & 5,33 & 3,99 & 100,0\,\% \\
+2021/2022 & 53 & 6,62 & 4,78 & 100,0\,\% \\
+2022/2023 & 44 & 5,57 & 3,89 & 100,0\,\% \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\footnotesize\textit{Acta}: canteranos convocados (media).
+\textit{Campo}: canteranos simult\'{a}neamente en el terreno de juego (media).
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../output/01_evolucion_temporal_masia.png}
+\caption{Evoluci\'{o}n temporal de la presencia de canteranos en el
+FC Barcelona.  Barras: media de canteranos convocados por partido.
+L\'{i}nea roja: porcentaje de partidos con al menos un canterano en
+cada minuto (100\,\% en todas las temporadas).}
+\label{fig:evolucion}
+\end{figure}
+
+
+\subsection{Correlaci\'{o}n con los resultados deportivos}
+
+La tabla~\ref{tab:resultado} muestra que los partidos con mayor
+n\'{u}mero de canteranos en acta tienden a presentar un porcentaje de
+victoria superior.  Con 9 o m\'{a}s canteranos el equipo venci\'{o} en el
+76{,}5\,\% de los casos, frente al 33{,}3\,\% con solo 1--2 canteranos.
+No obstante, esta \'{u}ltima categor\'{i}a tiene una muestra muy reducida
+($n=3$), por lo que debe interpretarse con cautela.
+
+La media de canteranos simult\'{a}neamente en campo es similar en victorias
+(4{,}68), empates (4{,}66) y derrotas (4{,}62), lo que sugiere que la
+correlaci\'{o}n opera m\'{a}s a trav\'{e}s del \textit{n\'{u}mero de
+canteranos convocados} (profundidad de plantilla) que del n\'{u}mero
+exacto en campo en un instante dado.
+
+\begin{table}[H]
+\centering
+\caption{Resultados seg\'{u}n canteranos en acta}
+\label{tab:resultado}
+\begin{tabular}{@{}lrrrrc@{}}
+\toprule
+Masia & $N$ & V & E & D & \% Vic. \\
+\midrule
+1--2 &   3 &   1 &  1 &  1 & 33,3\,\% \\
+3--4 &  57 &  39 &  9 &  9 & 68,4\,\% \\
+5--6 & 261 & 174 & 48 & 39 & 66,7\,\% \\
+7--8 & 150 & 107 & 23 & 20 & 71,3\,\% \\
+9+   &  17 &  13 &  3 &  1 & 76,5\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../output/02_resultado_vs_canteranos.png}
+\caption{Izquierda: distribuci\'{o}n de canteranos en campo seg\'{u}n
+resultado.  Derecha: porcentaje de victorias seg\'{u}n el n\'{u}mero de
+canteranos convocados.}
+\label{fig:resultado}
+\end{figure}
+
+
+\subsection{An\'{a}lisis por competici\'{o}n}
+
+La tabla~\ref{tab:competicion} desglosa la presencia de canteranos por
+competici\'{o}n.  La Copa del Rey presenta la media m\'{a}s alta
+(4{,}92 canteranos en campo), probablemente por la inclusi\'{o}n de
+jugadores j\'{o}venes en rondas tempranas.  La Europa League registra el
+valor m\'{a}s bajo (4{,}27), aunque con una muestra reducida de 8 partidos
+correspondientes a la temporada 2021/22.
+
+\begin{table}[H]
+\centering
+\caption{Presencia de La Masia por competici\'{o}n}
+\label{tab:competicion}
+\begin{tabular}{@{}lrcc@{}}
+\toprule
+Competici\'{o}n & $N$ & Campo & 100\,\% \\
+\midrule
+LaLiga & 328 & 4,66 & 100,0\,\% \\
+Champions League & 84 & 4,56 & 100,0\,\% \\
+Copa del Rey & 52 & 4,92 & 100,0\,\% \\
+Supercopa & 13 & 4,48 & 100,0\,\% \\
+Europa League & 8 & 4,27 & 100,0\,\% \\
+UEFA Super Cup & 1 & 5,23 & 100,0\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../output/03_heatmap_competicion_temporada.png}
+\caption{\textit{Heatmap} de la media de canteranos en campo por
+competici\'{o}n y temporada. Los tonos m\'{a}s c\'{a}lidos indican mayor
+presencia de La Masia.}
+\label{fig:heatmap}
+\end{figure}
+
+
+\subsection{Distribuci\'{o}n y l\'{i}nea temporal}
+
+La figura~\ref{fig:distrib} muestra la distribuci\'{o}n de canteranos
+simult\'{a}neamente en campo.  La moda se sit\'{u}a en torno a 4--5
+jugadores, con una cola derecha que refleja partidos de alto contenido
+canterano (hasta 8{,}5 de media en un encuentro).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../output/04_distribucion_canteranos_campo.png}
+\caption{Histograma con KDE de la media de canteranos simult\'{a}neamente
+en campo por partido.  L\'{i}nea discontinua: media global (4{,}67).}
+\label{fig:distrib}
+\end{figure}
+
+La figura~\ref{fig:timeline} presenta la serie temporal partido a
+partido, coloreada por resultado, junto con una media m\'{o}vil de 20
+encuentros.  Se aprecia la tendencia descendente entre 2017 y 2020 y la
+recuperaci\'{o}n posterior.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../output/05_timeline_canteranos.png}
+\caption{Canteranos en campo por partido a lo largo del tiempo.
+Cada punto es un partido (verde = victoria, amarillo = empate,
+rojo = derrota).  L\'{i}nea negra: media m\'{o}vil de 20 partidos.}
+\label{fig:timeline}
+\end{figure}
+
+
+\subsection{Los 12 canteranos con m\'{a}s minutos}
+
+La figura~\ref{fig:top12} muestra los 12 canteranos con mayor acumulaci\'{o}n
+de minutos en el periodo analizado.  Sergio Busquets lidera con 33.553
+minutos en 421 partidos, seguido de Jordi Alba (30.738) y Lionel Messi
+(29.401).  Messi, adem\'{a}s, destaca como m\'{a}ximo goleador canterano
+con 310 goles.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{../output/06_top_canteranos_minutos.png}
+\caption{Top 12 canteranos del FC Barcelona por minutos jugados.
+Las etiquetas rojas indican los goles de cada jugador.}
+\label{fig:top12}
+\end{figure}
+
+
+\subsection{Minutos: canteranos vs.\ fichajes}
+
+La figura~\ref{fig:minutos} desglosa los minutos totales por temporada
+entre canteranos y fichajes.  La l\'{i}nea dorada indica el porcentaje
+correspondiente a canteranos, que oscila entre aproximadamente el 40\,\%
+y el 55\,\%.  Las temporadas con mayor proporci\'{o}n canterana son
+2014/15 y 2021/22, mientras que 2019/20 y 2020/21 muestran los valores
+m\'{a}s bajos.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../output/07_minutos_masia_vs_fichajes.png}
+\caption{Distribuci\'{o}n de minutos entre canteranos (azul) y fichajes
+(rojo) por temporada.  L\'{i}nea dorada: \% de minutos de canteranos.}
+\label{fig:minutos}
+\end{figure}
+
+
+% =============================================================
+\section{Discusi\'{o}n}
+
+\subsection{Validez del experimento}
+
+Los datos confirman la hip\'{o}tesis para el periodo 2014/15--2022/23:
+en los 488 partidos analizados, siempre hubo al menos un canterano en
+el campo.  La media de 4{,}67 canteranos simult\'{a}neamente en campo
+refuerza la idea de que La Masia no aporta un jugador testimonial, sino
+que constituye el n\'{u}cleo del equipo.
+
+La limitaci\'{o}n principal es la ausencia de datos de apariciones para
+las temporadas 2012/13 y 2013/14, y para el periodo 2002--2012 (anterior
+al dataset).  Para una verificaci\'{o}n completa de la afirmaci\'{o}n
+original ser\'{i}a necesario recurrir a fuentes como StatsBomb Open Data
+o FBref.
+
+\subsection{Correlaci\'{o}n canteranos y resultado}
+
+La tendencia positiva observada (mayor porcentaje de victorias con
+m\'{a}s canteranos en acta) debe interpretarse con precauci\'{o}n.
+Los partidos con muchos canteranos convocados tienden a ser encuentros
+en los que el entrenador dispone de la plantilla completa (sin lesiones
+ni sanciones), lo cual ya de por s\'{i} favorece el resultado.  No es
+posible establecer causalidad sin un an\'{a}lisis m\'{a}s profundo que
+controle por rival, localidad y estado de la plantilla.
+
+\subsection{El efecto post-Messi}
+
+Tras la salida de Messi en verano de 2021, la media de canteranos en
+campo descendi\'{o} de 4{,}74 (pre-salida, $n=391$) a 4{,}37
+(post-salida, $n=97$). Paralelamente, la cantera renov\'{o} su presencia
+con jugadores como Gavi (6.043~min), Alejandro Balde (2.684~min) y Nico
+Gonz\'{a}lez (1.689~min), compensando parcialmente la p\'{e}rdida del
+jugador con m\'{a}s minutos canteranos de la historia del club.
+
+
+% =============================================================
+\section{Conclusiones}
+
+\begin{enumerate}[nosep]
+    \item El FC Barcelona tuvo al menos un canterano en campo en cada
+          minuto de los 488 partidos oficiales analizados (2014/15--2022/23).
+    \item La media de canteranos simult\'{a}neamente en campo fue de 4{,}67,
+          confirmando que La Masia es el pilar estructural del equipo, no
+          un complemento marginal.
+    \item Existe una correlaci\'{o}n positiva entre el n\'{u}mero de
+          canteranos en acta y el porcentaje de victorias, aunque no se
+          puede inferir causalidad directa.
+    \item La presencia de canteranos toc\'{o} fondo en 2019/20 y se
+          recuper\'{o} en 2021/22 con una nueva generaci\'{o}n.
+    \item La calidad del censo de canteranos es determinante: la
+          completitud de la lista influye directamente en las conclusiones
+          del experimento.
+\end{enumerate}
+
+
+% =============================================================
+\section{Trabajo futuro}
+
+\begin{itemize}[nosep]
+    \item Ampliar la cobertura temporal al periodo 2002--2014 con fuentes
+          adicionales (StatsBomb, FBref), as\'{i} como incorporar las
+          temporadas 2023/24, 2024/25 y 2025/26, no disponibles en el
+          dataset actual.
+    \item An\'{a}lisis de debuts: ?`en qu\'{e} competici\'{o}n y contra
+          qu\'{e} rival debutan los canteranos?
+    \item An\'{a}lisis econ\'{o}mico: coste por minuto de canterano vs.\
+          fichaje, utilizando las valoraciones de mercado disponibles en
+          el dataset.
+    \item Dashboard interactivo (Streamlit / Plotly Dash) para exploraci\'{o}n
+          libre de los datos.
+\end{itemize}
+
+
+% =============================================================
+\section*{Reproducci\'{o}n}
+
+Todo el c\'{o}digo y los datos est\'{a}n disponibles en el repositorio del
+proyecto.  Para reproducir el an\'{a}lisis:
+
+\begin{verbatim}
+python etl_barca.py        # 1. ETL
+python scrape_masia.py     # 2. Scraping
+python eda.py              # 3. Limpieza
+python analysis.py         # 4. Analisis
+\end{verbatim}
+
+Requisitos: Python 3.10+, DuckDB, pandas, matplotlib, seaborn,
+requests, beautifulsoup4.
+
+\end{document}

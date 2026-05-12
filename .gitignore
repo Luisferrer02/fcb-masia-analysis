@@ -1,0 +1,54 @@
+# ── Datos grandes (descargar de Kaggle) ──────────────────────
+data/raw/appearances.csv
+data/raw/club_games.csv
+data/raw/clubs.csv
+data/raw/competitions.csv
+data/raw/game_events.csv
+data/raw/games.csv
+data/raw/player_valuations.csv
+data/raw/players.csv
+
+# ── Base de datos generada ───────────────────────────────────
+*.duckdb
+*.duckdb.wal
+
+# ── Python ───────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+
+# ── Jupyter ──────────────────────────────────────────────────
+.ipynb_checkpoints/
+*_executed.ipynb
+
+# ── LaTeX auxiliares ─────────────────────────────────────────
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+*.nav
+*.snm
+*.vrb
+
+# ── Exports temporales ──────────────────────────────────────
+exports/
+
+# ── IDE / OS ─────────────────────────────────────────────────
+.vscode/
+.idea/
+.claude/
+*.swp
+*~
+.DS_Store
+Thumbs.db
